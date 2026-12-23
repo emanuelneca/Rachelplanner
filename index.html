@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>rachelslife</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#f4ccd4">
+<meta name="claude:search" content="Planner digital em português, escuro e vintage, em rosa claro e verde oliva. Reúne agenda anual, mensal, semanal e diária, hábitos, treinos, entregas, finanças, metas, roda da vida, reflexões, memórias e listas de livros e filmes.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4ccd4;--card:#f9dfe3;--line:#c9929f;--oliva:#8f9a52;--rosa:#4f5a24;--tx:#414a1c;--mu:#5d672f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 Karla,sans-serif}
+header,main{max-width:1150px;margin:auto;padding:12px}
+h1,h2,h3{font-family:'Cormorant Garamond',Georgia,serif;margin:0 0 6px;color:var(--rosa)}
+h1{font-size:40px;font-style:italic;font-weight:500}h2{font-size:30px}h3{font-size:21px}
+p{margin:0 0 12px;color:var(--mu)}
+nav{display:flex;gap:4px;overflow-x:auto;border-block:3px double var(--line);padding:6px 0}
+button,input,select,textarea{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:4px;padding:6px 8px;min-width:0}
+button{cursor:pointer;white-space:nowrap}button.on{background:var(--rosa);color:var(--bg);border-color:var(--rosa)}
+select option{background:var(--card)}textarea{width:100%;min-height:70px;resize:vertical}
+input[type=checkbox],input[type=range]{accent-color:var(--rosa)}input[type=checkbox]{width:18px;height:18px;flex:none}
+:focus-visible{outline:2px solid var(--rosa)}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));margin-bottom:12px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:28px 4px;padding:14px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:6px}.row .g{flex:1 1 110px}.row input[type=number]{width:95px}
+.scroll{overflow-x:auto}.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:12px}
+.day{min-height:74px;padding:4px;text-align:left;white-space:normal;overflow:hidden;font-size:11px;display:block}.day b{font-size:14px}
+.hoje{border:2px solid var(--rosa)!important}
+.week{display:grid;grid-template-columns:repeat(7,minmax(170px,1fr));gap:6px}.week .card{padding:8px;border-radius:14px 4px}
+.h{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--mu)}.h input{flex:1;border-width:0 0 1px;border-radius:0;padding:3px;color:var(--tx)}
+.sq{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,11px);grid-auto-columns:11px;gap:2px}.sq button,.sq i{padding:0;border-radius:2px}
+table{border-collapse:collapse;width:100%}td,th{padding:4px;border-bottom:1px solid var(--line);text-align:center}td:first-child{text-align:left}
+.tag{color:var(--rosa);font-size:13px}
+</style></head><body>
+<header><h1>rachelslife ❦</h1><nav id="nav"></nav></header>
+<main><div id="top" class="bar"></div><div id="view"></div>
+<div class="bar" style="margin-top:24px;justify-content:center"><button data-act="exp">Exportar backup</button><button data-act="imp">Importar backup</button><input type="file" id="file" accept=".json" hidden><span id="msg" class="tag" role="status"></span></div></main>
+<script>
+const KEY='rachelslife',M='Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro'.split(' '),W='Seg Ter Qua Qui Sex Sáb Dom'.split(' ');
+let S={v:{},l:{}},downloads=null;
+const $=s=>document.querySelector(s),say=t=>$('#msg').textContent=t;
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.v&&d.l)S=d}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){say('Não consegui salvar neste navegador. Exporte um backup.')}};
+window.claude?.use?.('downloads').then(d=>downloads=d);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),dt=s=>new Date(s+'T12:00');
+const add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)},monday=s=>add(s,-((dt(s).getDay()+6)%7)),br=s=>s.slice(8)+'/'+s.slice(5,7);
+let cur=iso(new Date()),tab=0,del='',pending=null;
+const Y=()=>cur.slice(0,4),Mo=()=>cur.slice(0,7),ndays=m=>new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+const L=(n,f)=>(S.l[n]||[]).filter(f||(()=>true)),V=k=>S.v[k]??'',money=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+/* campos */
+const inp=(a,val,type,ph,o)=>{const u=`${a} data-u='${esc(a)}' aria-label="${esc(ph||type)}"`;
+if(type=='area')return `<textarea ${u} placeholder="${ph||''}">${esc(val)}</textarea>`;
+if(type=='check')return `<input type="checkbox" ${u} ${val?'checked':''}>`;
+if(type=='sel')return `<select ${u}>${o.map(x=>{const[k,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(k)}" ${k==val?'selected':''}>${esc(t)}</option>`}).join('')}</select>`;
+return `<input class="${type=='text'?'g':''}" type="${type}" ${u} value="${esc(val)}" placeholder="${ph||''}">`};
+const F=(k,type='text',ph='')=>inp(`data-k="${k}"`,V(k),type,ph);
+const btn=(t,a,on)=>`<button class="${on?'on':''}" ${a}>${t}</button>`;
+const rows=(n,items,cols,def,label='Adicionar',extra)=>items.map(it=>`<div class="row">${cols.map(([f,t,p,o])=>inp(`data-l="${n}" data-id="${it.id}" data-f="${f}"`,it[f],t,p,o)).join('')}${extra?extra(it):''}${btn(del==it.id?'apagar?':'✕',`data-del="${n}" data-id="${it.id}" title="Apagar"`)}</div>`).join('')+btn('+ '+label,`data-add="${n}" data-def='${esc(JSON.stringify(def||{})).replace(/'/g,'&#39;')}'`);
+const card=(t,h)=>`<section class="card"><h3>${t}</h3>${h}</section>`,grid=(...a)=>`<div class="grid">${a.join('')}</div>`;
+/* calendário */
+const events=d=>[...L('ev',e=>e.d==d).map(e=>['ev',e,'✦ '+e.t]),...L('cons',e=>e.d==d).map(e=>['cons',e,'✚ '+(e.h||'')+' '+(e.t||'Consulta')]),...L('work',e=>e.d==d).map(e=>['work',e,'✎ '+(e.t||'Entrega')]),...L('bill',e=>e.d==d).map(e=>['bill',e,(e.p?'✓ ':'¤ ')+(e.t||'Conta')])];
+const X=(n,x)=>btn(del==x.id?'apagar?':'✕',`data-del="${n}" data-id="${x.id}" aria-label="Apagar"`);
+const tags=(d,ro)=>events(d).map(([n,x,t])=>`<div class="tag">${esc(t)} ${ro?'':X(n,x)}</div>`).join('');
+const tasks=d=>rows('tk',L('tk',x=>x.d==d),[['ok','check'],['t','text','Tarefa']],{d},'Tarefa');
+const hours=d=>Array.from({length:18},(_,i)=>`<label class="h">${pad(i+6)}h ${F(`h:${d}:${i+6}`)}</label>`).join('');
+const dayIn=m=>[['d','date','Dia']];
+const habits=()=>L('hab'),hbox=(h,d)=>F(`hb:${h.id}:${d}`,'check');
+const sq=(h,y)=>{let d=y+'-01-01',c='<i></i>'.repeat((dt(d).getDay()+6)%7);while(d.startsWith(y)){const on=V(`hb:${h.id}:${d}`);c+=`<button title="${br(d)}" data-tog="hb:${h.id}:${d}" style="background:${on?'var(--rosa)':'var(--line)'};border:0"></button>`;d=add(d,1)}return `<div class="scroll"><div class="sq">${c}</div></div>`};
+const half=()=>Y()+'-'+(+cur.slice(5,7)>6?2:1),prevHalf=()=>half().endsWith('2')?Y()+'-1':(Y()-1)+'-2';
+const AREAS='Saúde Amor Família Amizades Trabalho Dinheiro Lazer Crescimento Casa Espírito'.split(' ');
+const wheel=()=>{const pt=(i,r)=>{const a=i/10*6.2832-1.5708;return[(Math.cos(a)*r).toFixed(1),(Math.sin(a)*r).toFixed(1)]},n=(h,i)=>+V(`w:${h}:${i}`)||0;
+return `<svg viewBox="-190 -150 380 300" style="width:100%">${[2,4,6,8,10].map(r=>`<circle r="${r*11}" fill="none" stroke="var(--line)"/>`).join('')}${AREAS.map((a,i)=>{const r=n(half(),i)*11,[x,y]=pt(i-.5,r),[z,w]=pt(i+.5,r),[tx,ty]=pt(i,132);return `<path d="M0 0L${x} ${y}A${r} ${r} 0 0 1 ${z} ${w}Z" fill="${i%2?'var(--oliva)':'var(--rosa)'}" opacity=".75"/><text x="${tx}" y="${ty}" fill="var(--tx)" font-size="11" text-anchor="middle">${a}</text>`}).join('')}<polygon points="${AREAS.map((a,i)=>pt(i,n(prevHalf(),i)*11)).join(' ')}" fill="none" stroke="#414a1c" stroke-dasharray="4"/></svg>`};
+const qs=(p,a)=>a.map((q,i)=>`<label>${q}${F(p+i,'area')}</label>`).join('');
+const REF=['O que deu certo?','O que não deu certo?','O que quero levar adiante?'];
+const Q=['O que tem me dado energia?','O que tem me drenado?','Do que sinto orgulho e quase não conto?','O que eu faria se não tivesse medo?','Que limite preciso colocar?','Quando me sinto mais eu?','O que estou adiando, e por quê?','O que quero aprender?','Que pessoa me faz bem?','Qual valor não negocio?','O que preciso perdoar em mim?','Como é um dia bom para mim?','Que opinião minha mudou?','O que quero mais na minha rotina?','O que já não combina comigo?','Do que sinto saudade?','Como gosto de receber cuidado?','O que sucesso significa para mim hoje?','O que me faz rir de verdade?','O que eu diria a mim daqui a um ano?'];
+/* abas: [nome, frase, unidade, tela] */
+const T=[
+['Anual','Os 12 meses lado a lado para anotar eventos direto. Com um dia preenchido, o evento aparece no calendário.','y',()=>grid(...M.map((n,i)=>{const m=Y()+'-'+pad(i+1);return card(n,rows('ev',L('ev',e=>(e.d?e.d.slice(0,7):e.m)==m),[['t','text','Evento'],...dayIn()],{m},'Evento')+['cons','work','bill'].map(k=>L(k,x=>x.d?.startsWith(m)).map(x=>`<div class="tag">${br(x.d)} ${esc(x.t)} ${X(k,x)}</div>`).join('')).join(''))}))],
+['Mensal','O mês inteiro, com seu foco e favoritos. Toque num dia para abri-lo.','m',()=>{const m=Mo(),off=(dt(m+'-01').getDay()+6)%7;return `<div class="cal">${W.map(w=>`<b>${w}</b>`).join('')}${'<span></span>'.repeat(off)}${Array.from({length:ndays(m)},(_,i)=>{const d=m+'-'+pad(i+1);return `<button class="day ${d==iso(new Date())?'hoje':''}" data-go="${d}"><b>${i+1}</b>${tags(d,1)}</button>`}).join('')}</div>`+grid(card('Foco do mês',F('foco:'+m,'area')),card('Favoritos do mês',['Música','Filme ou série','Livro','Lugar','Comida','Compra','Momento','Frase'].map(f=>`<label class="row">${f} ${F(`fav:${m}:${f}`)}</label>`).join('')))}],
+['Semanal','Uma coluna por dia: tarefas no topo, horários logo abaixo. Deslize para o lado.','w',()=>`<div class="scroll"><div class="week">${W.map((w,i)=>{const d=add(monday(cur),i);return `<section class="card ${d==iso(new Date())?'hoje':''}"><h3>${w} ${br(d)}</h3>${tags(d)}${tasks(d)}<hr>${hours(d)}</section>`}).join('')}</div></div>`],
+['Diário','Seu dia em detalhe: compromissos, tarefas, hábitos e como você está.','d',()=>{const d=cur,water=+V('agua:'+d)||0;return `<div class="bar">${btn('Agenda por horários: '+(S.v.ag?'ligada':'desligada'),'data-tog="ag"',S.v.ag)}</div>`+grid(S.v.ag?card('Agenda',hours(d)):'',card('Tarefas e eventos',tags(d)+tasks(d)+'<h3>Novo evento</h3>'+rows('ev',L('ev',e=>e.d==d),[['t','text','Evento']],{d,m:Mo()},'Evento')),card('Hábitos do dia',habits().map(h=>`<label class="row">${hbox(h,d)} ${esc(h.t)}</label>`).join('')||'<p>Crie hábitos na aba Hábitos.</p>'),card('Bem-estar',`<p>Água (copos)</p><div class="row">${[1,2,3,4,5,6,7,8].map(n=>btn(n,`data-set="agua:${d}" data-val="${n}"`,n<=water)).join('')}</div><label class="row">Sono (horas) ${F('sono:'+d,'number')}</label><p>Humor</p><div class="row">${['😞','😕','😐','🙂','🥰'].map(x=>btn(x,`data-set="humor:${d}" data-val="${x}"`,V('humor:'+d)==x)).join('')}</div>`),card('Notas',F('nota:'+d,'area')))}],
+['Hábitos','Marque o que você quer repetir e veja a constância por semana, mês ou ano.','x',()=>{const v=S.v.hv||'w',start=v=='w'?monday(cur):Mo()+'-01',ds=Array.from({length:v=='w'?7:ndays(Mo())},(_,i)=>add(start,i));return `<div class="bar">${[['w','Semana'],['m','Mês'],['y','Ano']].map(([k,t])=>btn(t,`data-set="hv" data-val="${k}"`,v==k)).join('')}</div>`+grid(card('Meus hábitos',rows('hab',habits(),[['t','text','Hábito']],{},'Hábito')))+(v=='y'?habits().map(h=>card(esc(h.t),sq(h,Y()))).join(''):`<div class="scroll"><table><tr><th></th>${ds.map(d=>`<th>${d.slice(8)}</th>`).join('')}</tr>${habits().map(h=>`<tr><td>${esc(h.t)}</td>${ds.map(d=>`<td>${hbox(h,d)}</td>`).join('')}</tr>`).join('')}</table></div>`)}],
+['Treinos e saúde','Planeje a semana, registre treinos e guarde suas consultas.','w',()=>grid(card('Plano da semana',W.map((w,i)=>`<label class="row">${w} ${F('plano:'+i)}</label>`).join('')),card('Treinos feitos',rows('wo',L('wo'),[['d','date','Data'],['t','text','O que treinei']],{d:cur},'Treino')),card('Consultas',rows('cons',L('cons'),[['d','date','Data'],['h','time','Hora'],['t','text','Consulta']],{},'Consulta')))],
+['Entregas','Acompanhe cada trabalho até concluir. Prazos vão para os calendários.','x',()=>grid(...[['a','A fazer'],['f','Fazendo'],['o','Feito']].map(([s,n])=>card(n,rows('work',L('work',x=>x.s==s),[['t','text','Trabalho'],['d','date','Prazo'],['s','sel','Etapa',[['a','A fazer'],['f','Fazendo'],['o','Feito']]]],{s},'Trabalho'))))],
+['Finanças','Entradas, gastos, contas e economias do mês, com o resumo do ano.','m',()=>{const m=Mo(),inM=m=>x=>(x.d?x.d.slice(0,7):x.m)==m,sum=a=>a.reduce((s,x)=>s+(+x.v||0),0),cats=L('cat'),ent=m=>sum(L('inc',inM(m))),out=m=>sum(L('exp',inM(m)))+sum(L('bill',x=>x.p&&inM(m)(x)));
+return `<h3>Saldo do mês: ${money(ent(m)-out(m))}</h3>`+grid(card('Entradas · '+money(ent(m)),rows('inc',L('inc',inM(m)),[['t','text','Origem'],['v','number','Valor']],{m},'Entrada')),card('Orçamento por categoria',rows('cat',cats,[['t','text','Categoria'],['v','number','Orçamento']],{},'Categoria',c=>{const g=sum(L('exp',x=>x.c==c.id&&inM(m)(x)));return `<span class="tag">gasto ${money(g)}${c.v&&g>c.v?' ⚠ acima':''}</span><progress max="${+c.v||1}" value="${g}" style="width:100%"></progress>`})),card('Gastos',rows('exp',L('exp',inM(m)),[['t','text','Gasto'],['v','number','Valor'],['c','sel','Categoria',[['','Sem categoria'],...cats.map(c=>[c.id,c.t||'sem nome'])]]],{m},'Gasto')),card('Contas a pagar',rows('bill',L('bill',inM(m)),[['p','check','Paga'],['t','text','Conta'],['v','number','Valor'],['d','date','Vencimento']],{m},'Conta')+' '+btn('Trazer do mês anterior','data-act="copy"')),card('Caixinhas',rows('pig',L('pig'),[['t','text','Nome'],['v','number','Guardado'],['g','number','Meta']],{},'Caixinha',p=>`<progress max="${+p.g||1}" value="${+p.v||0}" style="width:100%"></progress>`)))+card('Resumo de '+Y(),`<p>Gastos incluem as contas marcadas como pagas.</p><div class="scroll"><table><tr><th>Mês</th><th>Entradas</th><th>Gastos</th><th>Saldo</th></tr>${M.map((n,i)=>{const k=Y()+'-'+pad(i+1);return `<tr><td>${n}</td><td>${money(ent(k))}</td><td>${money(out(k))}</td><td>${money(ent(k)-out(k))}</td></tr>`}).join('')}</table></div>`)}],
+['Metas','Grandes metas em passos, pequenas metas do mês e o que todo mês pede.','m',()=>{const m=Mo();return grid(card('Metas de '+Y(),L('goal',g=>g.y==Y()).map(g=>{const st=L('step',s=>s.g==g.id);return `<div class="card" style="margin-bottom:8px">${rows('goal',[g],[['t','text','Meta grande']],{y:Y()},'Meta')}<p>${st.filter(s=>s.ok).length} de ${st.length} passos</p>${rows('step',st,[['ok','check'],['t','text','Passo']],{g:g.id},'Passo')}</div>`}).join('')+btn('+ Meta grande',`data-add="goal" data-def='{"y":"${Y()}"}'`)),card('Metas do mês',rows('mg',L('mg',x=>x.m==m),[['ok','check'],['t','text','Meta pequena']],{m},'Meta')),card('Checklist do mês',rows('rec',L('rec'),[['t','text','Tarefa mensal']],{},'Tarefa',r=>F(`rec:${r.id}:${m}`,'check'))))}],
+['Roda da vida','Dê notas de 0 a 10 a cada semestre. A linha tracejada é o semestre anterior.','s',()=>grid(card('Minha roda',wheel()),card('Notas',AREAS.map((a,i)=>`<label class="row"><span style="width:105px">${a}</span><input class="g" type="range" max="10" data-k="w:${half()}:${i}" data-u="w${i}" value="${+V(`w:${half()}:${i}`)||0}"><b>${+V(`w:${half()}:${i}`)||0}</b><span class="tag">antes ${V(`w:${prevHalf()}:${i}`)||'–'}</span></label>`).join('')))],
+['Reflexões','Pare um instante para olhar a semana e o mês.','w',()=>grid(card('Semana de '+br(monday(cur)),qs(`rs:${monday(cur)}:`,REF)),card(M[+cur.slice(5,7)-1],qs(`rm:${Mo()}:`,REF)))],
+['Autoconhecimento','Perguntas para responder sem pressa.','x',()=>{const i=Math.floor(dt(iso(new Date()))/864e5)%Q.length;return card('✦ Pergunta do dia',qs('q:',[]) +`<label><h2>${Q[i]}</h2>${F('q:'+i,'area')}</label>`)+'<br>'+grid(...Q.map((q,j)=>j==i?'':`<label class="card">${q}${F('q:'+j,'area')}</label>`))}],
+['Memórias','Os favoritos do ano e os momentos que você quer guardar.','y',()=>grid(card('Favoritos de '+Y(),['Música','Filme ou série','Livro','Lugar','Comida','Compra','Momento','Frase'].map(f=>`<label class="row">${f} ${F(`fa:${Y()}:${f}`)}</label>`).join('')),card('Linha do tempo',rows('mem',L('mem',x=>(x.d||'').startsWith(Y())).sort((a,b)=>a.d.localeCompare(b.d)),[['d','date','Data'],['t','text','Momento']],{d:cur},'Memória')))],
+['Estante','Livros, filmes e séries: o que já foi e o que está na fila.','x',()=>{const v=S.v.mf||'';return `<div class="bar">${['','Livro','Filme','Série'].map(k=>btn(k||'Tudo',`data-set="mf" data-val="${k}"`,v==k)).join('')}</div>`+card('Minha estante',rows('med',L('med',x=>!v||x.k==v),[['t','text','Título'],['k','sel','Tipo',['Livro','Filme','Série']],['s','sel','Situação',['Quero ver/ler','Em andamento','Terminado']]],{k:v||'Livro',s:'Quero ver/ler'},'Título',x=>`<span>${[1,2,3,4,5].map(n=>`<button data-star="${x.id}" data-val="${n}" aria-label="${n} estrelas" style="border:0;padding:2px;color:var(--rosa)">${n<=x.r?'★':'☆'}</button>`).join('')}</span>`))}]];
+function render(){const[n,f,u,view]=T[tab],a=document.activeElement?.dataset?.u,x=[...document.querySelectorAll('.scroll')].map(e=>e.scrollLeft);
+$('#nav').innerHTML=T.map((t,i)=>btn(t[0],`data-tab="${i}"`,i==tab)).join('');
+const label={d:br(cur)+'/'+Y(),w:'Semana de '+br(monday(cur)),m:M[+cur.slice(5,7)-1]+' '+Y(),y:Y(),s:half().slice(-1)+'º semestre '+Y(),x:br(cur)+'/'+Y()}[u];
+$('#top').innerHTML=`<div style="width:100%"><h2>${n}</h2><p>${f}</p></div>`+[['d','dia'],['w','semana'],['m','mês'],['y','ano']].map(([k,t])=>`<span>${btn('‹',`data-nav="${k}" data-val="-1" aria-label="${t} anterior"`)} ${t} ${btn('›',`data-nav="${k}" data-val="1" aria-label="próximo ${t}"`)}</span>`).join('')+btn('Hoje','data-act="today"')+`<b class="tag">${label}</b>`;
+$('#view').innerHTML=view();
+document.querySelectorAll('.scroll').forEach((e,i)=>e.scrollLeft=x[i]||0);
+if(a)[...document.querySelectorAll('[data-u]')].find(e=>e.dataset.u==a)?.focus({preventScroll:true})}
+function write(e){const t=e.target,d=t.dataset,val=t.type=='checkbox'?t.checked:t.value;
+if(d.k)S.v[d.k]=val;else if(d.l){const it=L(d.l).find(x=>x.id==d.id);it[d.f]=val}else return;save()}
+document.addEventListener('input',write);
+document.addEventListener('change',e=>{if(e.target.id=='file')return load(e.target);write(e);const t=e.target;if(t.type=='date'&&t.value&&t.value<'1900')return;if(t.type!='text'&&t.tagName!='TEXTAREA')setTimeout(render,150)});
+function load(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.v||!d.l)throw 0;pending=d;$('#msg').innerHTML='Substituir os dados atuais? '+btn('Sim, importar','data-act="yes"')+btn('Cancelar','data-act="no"')}catch(e){say('Esse arquivo não é um backup do rachelslife.')}f.value=''};if(f.files[0])r.readAsText(f.files[0])}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.tab){tab=+d.tab}
+else if(d.nav){const n=+d.val,x=dt(cur);if(d.nav=='d'||d.nav=='w')cur=add(cur,n*(d.nav=='w'?7:1));else{const day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+n*(d.nav=='y'?12:1));x.setDate(Math.min(day,ndays(iso(x).slice(0,7))));cur=iso(x)}}
+else if(d.go){cur=d.go;tab=3}
+else if(d.add){(S.l[d.add]||=[]).push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:'',d:'',...JSON.parse(d.def)})}
+else if(d.del){if(del!=d.id){del=d.id}else{S.l[d.del]=L(d.del,x=>x.id!=d.id);del=''}}
+else if(d.tog){S.v[d.tog]=!S.v[d.tog]}
+else if(d.set){S.v[d.set]=d.val}
+else if(d.star){L('med').find(x=>x.id==d.star).r=+d.val}
+else if(d.act=='today')cur=iso(new Date());
+else if(d.act=='imp')return $('#file').click();
+else if(d.act=='exp'){const data=JSON.stringify(S),filename='rachelslife-backup-'+iso(new Date())+'.json';try{if(downloads)await downloads.save({filename,data});else{const f=new File([data],filename,{type:'application/json'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}}say('Backup gerado.')}catch(x){say('O backup não foi salvo. Tente de novo.')}return}
+else if(d.act=='yes'){S=pending;say('Backup importado.')}
+else if(d.act=='no'){say('');return}
+else if(d.act=='copy'){const m=Mo(),p=new Date(+Y(),+m.slice(5)-2,1),pm=iso(p).slice(0,7),have=L('bill',x=>(x.d?x.d.slice(0,7):x.m)==m).map(x=>x.t);L('bill',x=>(x.d?x.d.slice(0,7):x.m)==pm&&!have.includes(x.t)).forEach((x,i)=>S.l.bill.push({...x,id:'c'+Date.now()+i,m,p:false,d:x.d?m+'-'+pad(Math.min(+x.d.slice(8),ndays(m))):''}))}
+else return;
+save();render()});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.();
+</script></body></html>
